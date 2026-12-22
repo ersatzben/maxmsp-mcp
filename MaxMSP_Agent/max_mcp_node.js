@@ -2,15 +2,25 @@ autowatch = 1;
 
 const Max = require("max-api");
 const { Server } = require("socket.io");
+const http = require("http");
+
+// listen on loopback only and refuse browser connections (any request with an Origin header)
+const HOST = "127.0.0.1";
+function make_server(port) {
+  const httpServer = http.createServer();
+  httpServer.listen(port, HOST);
+  const server = new Server(httpServer, {
+    allowRequest: (req, callback) => callback(null, !req.headers.origin)
+  });
+  return server;
+}
 
 // Configuration
 var PORT = 5002;
 const NAMESPACE = "/mcp";
 
 // Create Socket.IO server
-var io = new Server(PORT, {
-  cors: { origin: "*" }
-});
+var io = make_server(PORT);
 
 Max.outlet("port", `Server listening on port ${PORT}`);
 
@@ -36,9 +46,7 @@ Max.addHandler("port", async (msg) => {
     PORT = msg;
   }
   await io.close();
-  io = new Server(PORT, {
-    cors: { origin: "*" }
-  });
+  io = make_server(PORT);
   // await Max.post(`Socket.IO MCP server listening on port ${PORT}`);
   await Max.outlet("port", `Server listening on port ${PORT}`);
 });
@@ -61,9 +69,7 @@ io.of(NAMESPACE).on("connection", (socket) => {
       PORT = data;
     }
     await io.close();
-    io = new Server(PORT, {
-      cors: { origin: "*" }
-    });
+    io = make_server(PORT);
     // await Max.post(`Socket.IO MCP server listening on port ${PORT}`);
     await Max.outlet("port", `Server listening on port ${PORT}`);
   });

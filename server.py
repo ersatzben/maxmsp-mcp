@@ -128,6 +128,10 @@ FLOAT_REQUIRED_OBJECTS = {"+", "-", "*", "/", "!+", "!-", "!*", "!/", "%", "pow"
 # and [unpack 0 0 0] truncating incoming floats to ints
 PACK_OBJECTS = {"pack", "pak", "unpack"}
 
+# Objects whose argument type (int or float) sets how they work. Their float arguments travel
+# to Max as text ("25.", "0.5") because JSON cannot tell 25 from 25.0; integers stay integers.
+FLOAT_SENSITIVE_OBJECTS = FLOAT_REQUIRED_OBJECTS | PACK_OBJECTS
+
 # Objects that should be rejected with a suggestion for the correct alternative
 REJECTED_OBJECTS = {
     "times~": "*~",
@@ -224,6 +228,21 @@ def _convert_string_args(args: list) -> list:
         else:
             result.append(arg)
     return result
+
+
+def _float_token(value: float) -> str:
+    """Text of a float that Max reads as a float: 25.0 -> "25.", 0.5 -> "0.5"."""
+    text = repr(float(value))
+    return text[:-1] if text.endswith(".0") else text
+
+
+def _args_for_max(args: list, float_as_text: bool) -> list:
+    """_convert_string_args, then (for float-sensitive objects) floats as text so that they
+    keep the decimal point on the way to Max and integers are not turned into floats."""
+    converted = _convert_string_args(args)
+    if float_as_text:
+        converted = [_float_token(a) if isinstance(a, float) else a for a in converted]
+    return converted
 
 
 @mcp.tool()
@@ -407,7 +426,7 @@ async def add_max_object(
     assert len(position) == 2, "Position must be a list of two integers."
 
     # Convert string args to proper types (preserves float intent from "25." strings)
-    converted_args = _convert_string_args(args)
+    converted_args = _args_for_max(args, obj_type in FLOAT_SENSITIVE_OBJECTS)
 
     payload = {
         "action": "add_object",
@@ -979,7 +998,9 @@ async def recreate_with_args(
         dict: Status of the operation including any errors.
     """
     maxmsp = ctx.request_context.lifespan_context.get("maxmsp")
-    payload = {"action": "recreate_with_args", "varname": varname, "new_args": new_args}
+    # The object type is only known on the Max side: floats go as text, and max_mcp.js turns
+    # them back into numbers for objects that are not float-sensitive.
+    payload = {"action": "recreate_with_args", "varname": varname, "new_args": _args_for_max(new_args, True)}
     response = await maxmsp.send_request(payload, timeout=5.0)
     return response
 
