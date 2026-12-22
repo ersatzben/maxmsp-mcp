@@ -169,7 +169,11 @@ function v8_find_patcher_by_name(patcher_name) {
     var found = null;
     while (w) {
         var p = w.assoc;
-        if (p && (p.name === patcher_name || p.filepath === patcher_name)) {
+        // "@varname" selects the patcher holding an object with that scripting name
+        var hit = false;
+        if (p && String(patcher_name).charAt(0) === "@") hit = p.getnamed(String(patcher_name).substring(1)) ? true : false;
+        else if (p) hit = (p.name === patcher_name || p.filepath === patcher_name);
+        if (hit) {
             found = p;
             break;
         }

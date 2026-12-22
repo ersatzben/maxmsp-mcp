@@ -806,10 +806,16 @@ function collect_all_patchers() {
     var w = result.wind;
     while (w) {
         var p = w.assoc;
-        if (p && !seen[p.name + "|" + p.filepath]) {
-            seen[p.name + "|" + p.filepath] = true;
+        // M4L devices have no name and share the folder as filepath, so the
+        // name|filepath key merged them. Key on the object count and varnames as well.
+        var vn = patcher_varnames(p);
+        var key = p ? (p.name + "|" + p.filepath + "|" + p.count + "|" + vn.join(",")) : "";
+        if (p && !seen[key]) {
+            seen[key] = true;
             patchers.push({
                 patcher: p,
+                count: p.count,
+                varnames: vn,
                 name: p.name || "(unnamed)",
                 filepath: p.filepath || "(unsaved)",
                 is_current: (p === current_patcher)
@@ -826,6 +832,25 @@ function collect_all_patchers() {
     return patchers;
 }
 
+// up to 8 scripting names that are not the auto-assigned maxmcpid-N
+function patcher_varnames(p) {
+    var out = [];
+    if (!p) return out;
+    var o = p.firstobject;
+    while (o && out.length < 8) {
+        if (o.varname && String(o.varname).indexOf("maxmcpid-") !== 0) out.push(String(o.varname));
+        o = o.nextobject;
+    }
+    return out;
+}
+
+// "@varname" selects the open patcher that holds an object with that scripting name
+function patcher_matches(p, patcher_name) {
+    if (!p) return false;
+    if (String(patcher_name).charAt(0) === "@") return p.getnamed(String(patcher_name).substring(1)) ? true : false;
+    return p.name === patcher_name || p.filepath === patcher_name;
+}
+
 function list_open_patchers(request_id) {
     var all = collect_all_patchers();
     // Strip patcher references for JSON output
@@ -834,6 +859,8 @@ function list_open_patchers(request_id) {
         patchers.push({
             name: all[i].name,
             filepath: all[i].filepath,
+            count: all[i].count,
+            varnames: all[i].varnames,
             is_current: all[i].is_current
         });
     }
@@ -846,7 +873,7 @@ function switch_to_patcher(request_id, patcher_name) {
     var found = null;
 
     for (var i = 0; i < all.length; i++) {
-        if (all[i].name === patcher_name || all[i].filepath === patcher_name) {
+        if (patcher_matches(all[i].patcher, patcher_name)) {
             found = all[i].patcher;
             break;
         }

@@ -4,7 +4,7 @@ const Max = require("max-api");
 const { Server } = require("socket.io");
 const http = require("http");
 
-// local/hft: listen on loopback only and refuse browser connections (any request with an Origin header)
+// listen on loopback only and refuse browser connections (any request with an Origin header)
 const HOST = "127.0.0.1";
 function make_server(port) {
   const httpServer = http.createServer();
