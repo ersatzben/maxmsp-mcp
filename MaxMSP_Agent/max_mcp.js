@@ -311,15 +311,20 @@ var FLOAT_SENSITIVE_OBJECTS = {
     "pack": true, "pak": true, "unpack": true
 };
 
-// Format a number with decimal point to ensure Max interprets as float
+// Numeric text ("25.", "0.5", "-3") back to a number, for objects that are not float-sensitive
+function numeric_arg(arg) {
+    if (typeof arg === "string" && /^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/.test(arg)) {
+        return parseFloat(arg);
+    }
+    return arg;
+}
+
+// Format an argument of a float-sensitive object for its boxtext
 function format_float_arg(arg) {
+    // A number is written as it is: an integer stays an integer. The server sends the floats
+    // of these objects as text ("25.", "0.5"), because JSON cannot tell 25 from 25.0.
     if (typeof arg === "number") {
-        var s = arg.toString();
-        // Add decimal point if it's a whole number
-        if (s.indexOf(".") === -1 && s.indexOf("e") === -1) {
-            return s + ".";
-        }
-        return s;
+        return arg.toString();
     }
     // If it's a string that looks like a float indicator (e.g., "1500."), preserve it
     if (typeof arg === "string") {
@@ -1245,7 +1250,11 @@ function recreate_with_args(request_id, var_name, new_args) {
         var boxtext = obj_type + " " + formatted_args.join(" ");
         new_obj = current_patcher.newdefault(x, y, boxtext);
     } else {
-        new_obj = current_patcher.newdefault(x, y, obj_type, new_args);
+        var plain_args = [];
+        for (var i = 0; i < new_args.length; i++) {
+            plain_args.push(numeric_arg(new_args[i]));
+        }
+        new_obj = current_patcher.newdefault(x, y, obj_type, plain_args);
     }
     new_obj.varname = var_name;
 

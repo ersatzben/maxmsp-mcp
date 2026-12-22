@@ -362,12 +362,10 @@ var FLOAT_SENSITIVE_OBJECTS = {
 
 // Format a number with decimal point to ensure Max interprets as float
 function format_float_arg(arg) {
+    // A number is written as it is: an integer stays an integer. The server sends the floats
+    // of these objects as text ("25.", "0.5"), because JSON cannot tell 25 from 25.0.
     if (typeof arg === "number") {
-        var s = arg.toString();
-        if (s.indexOf(".") === -1 && s.indexOf("e") === -1) {
-            return s + ".";
-        }
-        return s;
+        return arg.toString();
     }
     if (typeof arg === "string") {
         return arg;
@@ -418,6 +416,7 @@ function complete_encapsulate(data_str) {
         var obj_type = o.maxclass;
         var new_vn = "_enc_" + o.varname;
         var obj_args = [];
+        var raw_args = null;  // set for regular objects: their boxtext tokens
 
         // Get object type from boxtext when available - this preserves user-facing names
         // (e.g., ">~" instead of "greaterthan~", "t" instead of "trigger")
@@ -468,6 +467,7 @@ function complete_encapsulate(data_str) {
             // For regular objects, boxtext is "type arg1 arg2..."
             var parts = boxtext.split(" ");
             obj_args = parts.slice(1);  // Skip the type, just get args
+            raw_args = parts.slice(1);  // the tokens as written ("25." stays a float, "25" an int)
             // Convert string numbers back to numbers
             for (var j = 0; j < obj_args.length; j++) {
                 var num = parseFloat(obj_args[j]);
@@ -487,7 +487,7 @@ function complete_encapsulate(data_str) {
         if (FLOAT_SENSITIVE_OBJECTS[obj_type] && obj_args.length > 0) {
             var formatted_args = [];
             for (var j = 0; j < obj_args.length; j++) {
-                formatted_args.push(format_float_arg(obj_args[j]));
+                formatted_args.push(raw_args ? raw_args[j] : format_float_arg(obj_args[j]));
             }
             var boxtext_str = obj_type + " " + formatted_args.join(" ");
             new_obj = subpatch.newdefault(o.new_x, o.new_y, boxtext_str);
